@@ -1,0 +1,17 @@
+iching-c3
+Copyright (c) 2026 knico0642-rgb
+Licensed under Mulan PSL v2 (see LICENSE).
+
+This project includes material derived from:
+
+  chgdiv6 — 六爻周易占卜 (Stata package)
+  Copyright (c) 2025 陈志豪 (Lanzhou University)
+  https://gitee.com/chenshaoxuemei/chgdiv6
+  Licensed under Mulan PSL v2.
+
+  Derived parts: the table of hexagram names, judgments (卦辞) and line
+  statements (爻辞), and the coin-method / Zhu Xi line-selection rules.
+
+The text of the Zhouyi (《周易》) itself is in the public domain.
+The plain-language (白话) renderings in this project are original work
+by this project and are covered by this project's license.
