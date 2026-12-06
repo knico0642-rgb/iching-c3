@@ -47,7 +47,8 @@ void begin() {
 
   SPI.begin(PIN_TFT_SCK, -1, PIN_TFT_MOSI, -1);
   // 没有 CS 引脚的 ST7789 模块需要 SPI 模式 3。屏幕是总线上唯一的设备，所以一直占用总线。
-  SPI.beginTransaction(SPISettings(TFT_SPI_HZ, MSBFIRST, SPI_MODE3));
+  // Wokwi 里模拟的是 ILI9341 屏（CS 接地），它要用模式 0。
+  SPI.beginTransaction(SPISettings(TFT_SPI_HZ, MSBFIRST, WOKWI ? SPI_MODE0 : SPI_MODE3));
 
   digitalWrite(PIN_TFT_RST, HIGH);
   delay(10);
@@ -62,9 +63,15 @@ void begin() {
   delay(120);
   uint8_t colmod = 0x55;  // 16 位色
   cmdData(0x3A, &colmod, 1);
+#if WOKWI
+  uint8_t madctl = 0x48;  // ILI9341 竖屏：左右镜像 + BGR
+  cmdData(0x36, &madctl, 1);
+  cmd(0x20);              // 不反色
+#else
   uint8_t madctl = TFT_BGR ? 0x08 : 0x00;  // 竖屏
   cmdData(0x36, &madctl, 1);
   cmd(TFT_INVERT ? 0x21 : 0x20);
+#endif
   cmd(0x13);  // 正常显示
   delay(10);
   fillScreen(0);

@@ -1,4 +1,7 @@
 #pragma once
+// Wokwi 模拟器版本：由 tools/build_data.py --wokwi 自动改成 1，实机请保持 0
+#define WOKWI 0
+
 // ===== 接线（ESP32-C3 SuperMini）=====
 // 避开了启动相关的 GPIO2、GPIO8、GPIO9
 

@@ -48,6 +48,15 @@
 
 屏幕颜色不对时，改 `pins.h` 里的 `TFT_INVERT`（颜色像底片）或 `TFT_BGR`（红蓝对调）。
 
+## 在 Wokwi 模拟器里试玩
+
+没有硬件也可以在 [Wokwi](https://wokwi.com) 网页版里运行。模拟器里用 ILI9341 屏代替 ST7789（CS 接地），竖排原文统一用 15 号字，其余和实机一样。
+
+1. 在仓库根目录运行 `python tools/build_data.py --wokwi`，生成 `build/wokwi/` 下的 5 个文件。
+2. 打开 <https://wokwi.com/projects/new/esp32-c3>。
+3. 点编辑器标签栏右边的 ▾ → **Upload file(s)...**，选中 `build/wokwi/` 里的全部 5 个文件。上传后确认 `sketch.ino` 第一行是“由 tools/build_data.py --wokwi 自动合并生成”；如果还是 Wokwi 自带的示例，就把我们的 `sketch.ino` 和 `diagram.json` 内容分别全选粘贴进去。
+4. 点绿色的 ▶ 开始模拟。第一次编译大约需要一分钟。点模拟画面后，键盘 **A**、**B** 两个键对应两个按键。
+
 ## 项目结构
 
 | 路径 | 内容 |

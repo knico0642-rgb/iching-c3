@@ -4,6 +4,7 @@
 namespace text {
 
 static uint16_t glyphBuf[26 * 26];
+static uint8_t alphaBuf[26 * 26];
 
 uint16_t next(const char*& s) {
   uint8_t c = *s;
@@ -29,27 +30,49 @@ int length(const char* s) {
   return n;
 }
 
-static const uint8_t* find(const Font& f, uint16_t code) {
+static int find(const Font& f, uint16_t code) {
   int lo = 0, hi = f.count - 1;
   while (lo <= hi) {
     int mid = (lo + hi) / 2;
     uint16_t c = f.codes[mid];
-    if (c == code) return f.bits + (size_t)mid * ((f.size * f.size + 1) / 2);
+    if (c == code) return mid;
     if (c < code) lo = mid + 1; else hi = mid - 1;
   }
-  return nullptr;
+  return -1;
+}
+
+// 把一个字解成 size×size 个灰度值（0~15）放进 alphaBuf；字库里没有这个字就返回 false
+static bool decode(const Font& f, uint16_t code) {
+  const int idx = find(f, code);
+  if (idx < 0) return false;
+  const int n = f.size * f.size;
+  if (!f.offs) {
+    const uint8_t* bits = f.bits + (size_t)idx * ((n + 1) / 2);
+    for (int i = 0; i < n; i++) alphaBuf[i] = (i & 1) ? (bits[i >> 1] & 0x0F) : (bits[i >> 1] >> 4);
+    return true;
+  }
+  // 压缩格式（Wokwi 用）：'a'~'o' 是一个灰度 1~15 的像素；
+  // '#'~'[' 中除 '?' 外的 56 个字符依次表示连续 1~56 个空白像素
+  const char* p = (const char*)f.bits + f.offs[idx];
+  int i = 0;
+  while (i < n) {
+    char c = *p++;
+    if (c >= 'a' && c <= 'o') {
+      alphaBuf[i++] = c - 'a' + 1;
+    } else {
+      int run = c - '#' + 1 - (c > '?' ? 1 : 0);
+      while (run-- > 0 && i < n) alphaBuf[i++] = 0;
+    }
+  }
+  return true;
 }
 
 void glyph(const Font& f, uint16_t code, int x, int y, uint16_t fg, uint16_t bg) {
   const int s = f.size;
-  const uint8_t* bits = find(f, code);
   uint16_t pal[16];
   for (int a = 0; a < 16; a++) pal[a] = tft::blend(bg, fg, a);
-  if (bits) {
-    for (int i = 0; i < s * s; i++) {
-      uint8_t b = bits[i >> 1];
-      glyphBuf[i] = pal[(i & 1) ? (b & 0x0F) : (b >> 4)];
-    }
+  if (decode(f, code)) {
+    for (int i = 0; i < s * s; i++) glyphBuf[i] = pal[alphaBuf[i]];
   } else {
     // 字库里没有这个字：画一个空心方框，方便发现问题
     for (int i = 0; i < s * s; i++) {
@@ -65,13 +88,11 @@ void glyph(const Font& f, uint16_t code, int x, int y, uint16_t fg, uint16_t bg)
 
 void glyphInto(const Font& f, uint16_t code, uint16_t* buf, int bw, int bh, int x, int y, uint16_t fg) {
   const int s = f.size;
-  const uint8_t* bits = find(f, code);
-  if (!bits) return;
+  if (!decode(f, code)) return;
   for (int i = 0; i < s * s; i++) {
     int px = x + i % s, py = y + i / s;
     if (px < 0 || py < 0 || px >= bw || py >= bh) continue;
-    uint8_t b = bits[i >> 1];
-    uint8_t a = (i & 1) ? (b & 0x0F) : (b >> 4);
+    uint8_t a = alphaBuf[i];
     if (a) buf[py * bw + px] = tft::blend(buf[py * bw + px], fg, a);
   }
 }
