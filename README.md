@@ -4,7 +4,7 @@
 
 A pocket-sized device for casting an I Ching (Yijing) hexagram. Press a button six times to throw the coins for six lines. The device then picks the judgment or line statement to read with Zhu Xi's rules, and shows it in vertical Chinese text, styled like a temple fortune slip.
 
-> 🚧 **Work in progress**: hardware and design are done; firmware is being written.
+> 🚧 **Work in progress**: the firmware is done and runs in the Wokwi simulator. The breadboard version works on real hardware. The first PCB is designed and on order.
 
 ## Features
 
