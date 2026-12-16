@@ -1,70 +1,72 @@
-# iching-c3 · 六爻起卦器
+# iching-c3 · Pocket I Ching Caster
 
-一个装在口袋里的六爻起卦小设备：按 6 次按键掷出一卦，按朱熹变占法选出要读的卦辞或爻辞，并仿照寺庙签纸的样子，用竖排文字显示在屏幕上。
+**English** | [简体中文](README.zh-CN.md)
 
-> 🚧 **开发中**：硬件选型和设计已完成，代码正在编写。
+A pocket-sized device for casting an I Ching (Yijing) hexagram. Press a button six times to throw the coins for six lines. The device then picks the judgment or line statement to read with Zhu Xi's rules, and shows it in vertical Chinese text, styled like a temple fortune slip.
 
-## 功能
+> 🚧 **Work in progress**: hardware and design are done; firmware is being written.
 
-### 因时起卦
+## Features
 
-每按一次按键掷一爻。结果由按下那一刻的微秒时间，混合芯片的硬件随机数决定，早按一微秒，结果就可能不同。
+### Casting by the moment
+
+Each button press throws one line. The result comes from the microsecond the button was pressed, mixed with the chip's hardware random number generator. Press one microsecond earlier and the result may differ.
 
 ```cpp
 // divination.cpp
 void begin() {
-  bootloader_random_enable();  // 不开 WiFi 时，打开模数转换器的热噪声，esp_random() 才是真随机
+  bootloader_random_enable();  // Without WiFi, turn on the ADC thermal-noise source so esp_random() is truly random
 }
 
 Toss toss(uint32_t pressMicros) {
-  uint32_t seed = mix32(pressMicros ^ esp_random());  // “时” 混合硬件噪声，再打散
+  uint32_t seed = mix32(pressMicros ^ esp_random());  // the press moment mixed with hardware noise, then scrambled
   ...
 }
 ```
 
-### 钱筮法
+### Three-coin method
 
-每爻掷三枚铜钱（1 = 背，0 = 字），三枚之和就是重、拆、单、交，分别对应老阳、少阴、少阳、老阴。老阳、老阴是动爻，在变卦里阴阳互换。
+Each line is cast with three coins (1 = back, 0 = inscribed side). The sum of the three coins gives one of four results: old yang, young yin, young yang, or old yin. Old yang and old yin are moving lines and flip in the resulting hexagram.
 
 ```cpp
 // divination.cpp
 for (int i = 0; i < 3; i++) {
-  t.coins[i] = (seed >> i) & 1;  // 取三个二进制位当三枚铜钱
-  t.sum += t.coins[i];           // 0 交  1 单  2 拆  3 重
+  t.coins[i] = (seed >> i) & 1;  // three random bits are the three coins
+  t.sum += t.coins[i];           // 0 old yin  1 young yang  2 young yin  3 old yang
 }
 
-// 掷满 6 爻后算出本卦、变卦（第 0 位是初爻，阳为 1）
-bool yang   = isYang(c.sum[i]);    // 重、单为阳
-bool moving = isMoving(c.sum[i]);  // 重、交为动
+// After six lines, build the primary and resulting hexagrams (bit 0 = bottom line, yang = 1)
+bool yang   = isYang(c.sum[i]);    // sums 3 and 1 are yang
+bool moving = isMoving(c.sum[i]);  // sums 3 and 0 are moving
 if (yang)           c.ben  |= 1 << i;
-if (yang != moving) c.bian |= 1 << i;  // 动爻阴阳互换
+if (yang != moving) c.bian |= 1 << i;  // moving lines flip
 ```
 
-### 朱熹变占法
+### Zhu Xi's reading rules
 
-根据动爻的数量（0–6），按《易学启蒙》的规则选出要读的辞，`out[0]` 为主。规则与 chgdiv6 一致。
+Which text to read depends on how many lines are moving (0–6), following Zhu Xi's *Yixue Qimeng* (《易学启蒙》). `out[0]` is the main reading. The rules are the same as in chgdiv6.
 
 ```cpp
 // divination.cpp
-switch (c.n) {  // 动爻数
-  case 0: out[0] = guaci(c.ben);              return 1;  // 本卦卦辞
-  case 1: out[0] = yao(c.ben, moving[0]);     return 1;  // 本卦动爻
-  case 2: out[0] = yao(c.ben, moving[1]);                // 两动爻，上爻为主
+switch (c.n) {  // number of moving lines
+  case 0: out[0] = guaci(c.ben);              return 1;  // primary hexagram's judgment
+  case 1: out[0] = yao(c.ben, moving[0]);     return 1;  // the moving line
+  case 2: out[0] = yao(c.ben, moving[1]);                // two moving lines, upper one first
           out[1] = yao(c.ben, moving[0]);     return 2;
-  case 3: ...  // 本卦、变卦卦辞；初爻不动以本卦为主，初爻动以变卦为主
-  case 4: out[0] = yao(c.bian, still[0]);                // 变卦两不动爻，下爻为主
+  case 3: ...  // both judgments; primary first if the bottom line is still, otherwise resulting first
+  case 4: out[0] = yao(c.bian, still[0]);                // resulting hexagram's two still lines, lower first
           out[1] = yao(c.bian, still[1]);     return 2;
-  case 5: out[0] = yao(c.bian, still[0]);     return 1;  // 变卦不动爻
-  default: ...  // 变卦卦辞；乾用九，坤用六
+  case 5: out[0] = yao(c.bian, still[0]);     return 1;  // resulting hexagram's still line
+  default: ...  // resulting hexagram's judgment; Qian reads "use nines", Kun reads "use sixes"
 }
 ```
 
-### 断辞
+### Verdict words
 
-从原文里摘出带吉、凶、悔、吝、厉、无咎的短语，连同前面的限定词一起显示，比如“安贞吉”“征凶”，并按类别上色。原文没有断辞的，显示“无断辞”。
+The phrases in the original text that carry a verdict word (吉 good fortune, 凶 misfortune, 悔 regret, 吝 humiliation, 厉 danger, 无咎 no blame) are shown in large colored type, together with their qualifiers, such as 安贞吉 or 征凶. Texts with no verdict word show 无断辞 ("no verdict").
 
 ```python
-# tools/build_data.py（长的词放前面，保证“无咎”不会被当成“咎”）
+# tools/build_data.py (longer words first, so 无咎 is not matched as 咎)
 KEYWORDS = [
     ("元吉", 0), ("大吉", 0),
     ("无大咎", 2), ("无咎", 2), ("匪咎", 2), ("何咎", 2), ("悔亡", 2), ("无悔", 2),
@@ -73,136 +75,138 @@ KEYWORDS = [
 ```
 
 ```cpp
-// ui.cpp：0 元吉/大吉  1 吉  2 无咎/悔亡  3 悔/吝  4 厉  5 凶  6 无断辞
+// ui.cpp: 0 great fortune  1 fortune  2 no blame  3 regret/humiliation  4 danger  5 misfortune  6 none
 static const uint16_t HEAD_COLOR[7] = {
   rgb(200, 30, 30), rgb(178, 34, 34), rgb(107, 102, 96), rgb(176, 110, 20),
   rgb(194, 87, 26), rgb(90, 40, 110), rgb(140, 134, 126),
 };
 ```
 
-要手动指定某条的断辞，就在 `data/yijing.tsv` 的 `duanci` 列里填写，多个短语用 `|` 分隔；填 `-` 表示无断辞。
+To set the verdict for a text by hand, fill in the `duanci` column of `data/yijing.tsv`. Separate phrases with `|`, or write `-` for no verdict.
 
-### 寺庙签风格排版
+### Temple fortune slip layout
 
-原文按句子分列，从右往左竖排，不显示标点。字号会自动从 24 → 19 → 15 缩小，直到一屏放得下。框外附一句白话翻译。
+The original text is split into phrases, one per column, and written vertically from right to left without punctuation. The font shrinks from 24 → 19 → 15 px until the text fits on one screen. A one-sentence plain Chinese translation is shown below the frame.
 
 ```cpp
-// ui.cpp：原文竖排，从右往左
+// ui.cpp: vertical text, right to left
 for (int i = 0; i < n; i++) {
-  int gx = (int)(AREA_RIGHT - colW * (i + 0.5f) - f.size / 2.0f + 0.5f);  // 第 i 列的横坐标
-  text::vertical(f, runs[i].p, runs[i].n, gx, TEXT_TOP, INK, PAPER);    // 从上往下画一列字
+  int gx = (int)(AREA_RIGHT - colW * (i + 0.5f) - f.size / 2.0f + 0.5f);  // x position of column i
+  text::vertical(f, runs[i].p, runs[i].n, gx, TEXT_TOP, INK, PAPER);    // draw one column top to bottom
 }
 ```
 
-白话翻译放在 `data/yijing.tsv` 的 `baihua` 列，改完后运行 `tools/build_data.py` 重新生成即可。
+The plain translations live in the `baihua` column of `data/yijing.tsv`. After editing, run `tools/build_data.py` to regenerate the data.
 
-### 铜钱声
+### Coin sound
 
-用蜂鸣器模拟三枚铜钱先后落地，每枚弹跳几下，间隔越来越短。
+A buzzer imitates three coins landing one after another, each bouncing a few times with shorter and shorter gaps.
 
 ```cpp
 // sound.cpp
-for (int c = 0; c < 3; c++) {                            // 三枚铜钱
-  uint16_t t = 380 + c * 70 + (seed >> 24) % 50;         // 落地时间，略带随机
-  static const uint8_t gaps[] = {0, 95, 60, 38, 24};     // 每次弹跳的间隔越来越短
-  static const uint8_t durs[] = {16, 11, 8, 6, 5};       // 声音越来越短
+for (int c = 0; c < 3; c++) {                            // three coins
+  uint16_t t = 380 + c * 70 + (seed >> 24) % 50;         // landing time, slightly random
+  static const uint8_t gaps[] = {0, 95, 60, 38, 24};     // each bounce comes sooner
+  static const uint8_t durs[] = {16, 11, 8, 6, 5};       // and is shorter
   for (int b = 0; b < 5; b++) {
     t += gaps[b];
-    add(t, 3600 + (seed >> 22) % 1300, durs[b]);         // 3600–4900Hz 的“叮”
+    add(t, 3600 + (seed >> 22) % 1300, durs[b]);         // a 3600–4900 Hz "ting"
   }
 }
 ```
 
-蜂鸣器模块是低电平触发，不响的时候要保持高电平，否则会一直耗电：
+The buzzer module is active-low, so the pin is held HIGH when silent; otherwise it draws current all the time:
 
 ```cpp
-digitalWrite(PIN_BUZZER, HIGH);  // 高电平 = 不响、不耗电
+digitalWrite(PIN_BUZZER, HIGH);  // HIGH = silent, no current
 ```
 
-## 硬件
+## Hardware
 
-| 零件 | 说明 | 参考价 |
+| Part | Purpose | Approx. price |
 |---|---|---|
-| ESP32-C3 SuperMini | 主控 | 约 ¥13 |
-| 2.0 寸 TFT（ST7789，240×320，SPI，7 针模块） | 显示 | 约 ¥13 |
-| 轻触按键 ×2 | A：起卦 / 翻页；B：返回 / 长按重新起卦 | 约 ¥1 |
-| 无源蜂鸣器模块（带三极管，低电平触发） | 铜钱声 | 约 ¥1.4 |
-| 面包板、杜邦线 | 不需要焊接 | — |
+| ESP32-C3 SuperMini | Microcontroller | ¥13 |
+| 2.0" TFT (ST7789, 240×320, SPI, 7-pin module) | Display | ¥13 |
+| Tactile buttons ×2 | A: cast / next page; B: back / long press to restart | ¥1 |
+| Passive buzzer module (transistor, active-low) | Coin sound | ¥1.4 |
+| Breadboard, jumper wires | No soldering needed | — |
 
-## 接线
+## Wiring
 
-| 零件引脚 | ESP32-C3 |
+| Part pin | ESP32-C3 |
 |---|---|
-| 屏 VCC / GND | 3V3 / GND |
-| 屏 SCL | GPIO4 |
-| 屏 SDA | GPIO6 |
-| 屏 RES | GPIO10 |
-| 屏 DC | GPIO7 |
-| 屏 BLK | GPIO1 |
-| 按键 A | GPIO3 ↔ GND |
-| 按键 B | GPIO0 ↔ GND |
-| 蜂鸣器 I/O | GPIO5 |
-| 蜂鸣器 VCC / GND | **3.3V** / GND（不要接 5V） |
+| Screen VCC / GND | 3V3 / GND |
+| Screen SCL | GPIO4 |
+| Screen SDA | GPIO6 |
+| Screen RES | GPIO10 |
+| Screen DC | GPIO7 |
+| Screen BLK | GPIO1 |
+| Button A | GPIO3 ↔ GND |
+| Button B | GPIO0 ↔ GND |
+| Buzzer I/O | GPIO5 |
+| Buzzer VCC / GND | **3.3V** / GND (not 5V) |
 
-## 编译与上传
+## Build and upload
 
-不需要安装任何第三方库：屏幕驱动和中文字库都在项目里。
+No third-party libraries are needed: the display driver and the Chinese font are included in the project.
 
-1. 用 Arduino IDE 打开 `iching_c3.ino`。
-2. 开发板选 **ESP32C3 Dev Module**，**USB CDC On Boot** 选 **Enabled**，分区保持默认即可。
-3. 上传。打开串口监视器（115200）可以看到每一爻的按键时间和三枚铜钱的结果。
+1. Open `iching_c3.ino` in the Arduino IDE.
+2. Select **ESP32C3 Dev Module**, set **USB CDC On Boot** to **Enabled**, and keep the default partition scheme.
+3. Upload. The serial monitor (115200 baud) shows the press time and the three coins for every line.
 
-屏幕颜色不对时，改 `pins.h` 里的 `TFT_INVERT`（颜色像底片）或 `TFT_BGR`（红蓝对调）。
+If the colors look wrong, change `TFT_INVERT` (colors look like a photo negative) or `TFT_BGR` (red and blue swapped) in `pins.h`.
 
-## 在 Wokwi 模拟器里试玩
+## Try it in the Wokwi simulator
 
-没有硬件也可以在 [Wokwi](https://wokwi.com) 网页版里运行。模拟器里用 ILI9341 屏代替 ST7789（CS 接地），竖排原文统一用 15 号字，其余和实机一样。
+You can run it without hardware in [Wokwi](https://wokwi.com). The simulator uses an ILI9341 screen instead of the ST7789 (with CS tied to ground), and the vertical text always uses the 15 px font. Everything else is the same as on the real device.
 
-1. 在仓库根目录运行 `python tools/build_data.py --wokwi`，生成 `build/wokwi/` 下的 5 个文件。
-2. 打开 <https://wokwi.com/projects/new/esp32-c3>。
-3. 点编辑器标签栏右边的 ▾ → **Upload file(s)...**，选中 `build/wokwi/` 里的全部 5 个文件。上传后确认 `sketch.ino` 第一行是“由 tools/build_data.py --wokwi 自动合并生成”；如果还是 Wokwi 自带的示例，就把我们的 `sketch.ino` 和 `diagram.json` 内容分别全选粘贴进去。
-4. 点绿色的 ▶ 开始模拟。第一次编译大约需要一分钟。点模拟画面后，键盘 **A**、**B** 两个键对应两个按键。
+1. In the repository root, run `python tools/build_data.py --wokwi`. This creates 5 files in `build/wokwi/`.
+2. Open <https://wokwi.com/projects/new/esp32-c3>.
+3. Click ▾ at the right of the editor tab bar → **Upload file(s)...**, and select all 5 files in `build/wokwi/`. Check that the first line of `sketch.ino` says it was generated by `tools/build_data.py --wokwi`. If it is still Wokwi's example, paste our `sketch.ino` and `diagram.json` over the contents.
+4. Click the green ▶ to start. The first build takes about a minute. Click the simulated screen, then use the **A** and **B** keys for the two buttons.
 
-## 项目结构
+## Project layout
 
-| 路径 | 内容 |
+| Path | Contents |
 |---|---|
-| `iching_c3.ino` | 主程序：按键、状态切换 |
-| `divination.*` | 起卦算法：掷钱、本卦变卦、朱熹变占法 |
-| `ui.*` | 各个画面：祝辞、掷钱动画、卦象、签 |
-| `text.*`、`tft.*` | 中文点阵显示、ST7789 屏幕驱动 |
-| `sound.*` | 蜂鸣器铜钱声 |
-| `data/yijing.tsv` | 卦辞爻辞、断辞、白话（**要改内容就改这里**） |
-| `tools/build_data.py` | 由 `data/yijing.tsv` 和思源宋体生成 `src/generated/` 下的数据和字库 |
+| `iching_c3.ino` | Main program: buttons and screen states |
+| `divination.*` | Casting: coins, primary and resulting hexagrams, Zhu Xi's rules |
+| `ui.*` | Screens: invocation, coin toss, hexagram, fortune slip |
+| `text.*`, `tft.*` | Chinese bitmap text and the ST7789 driver |
+| `sound.*` | Buzzer coin sound |
+| `data/yijing.tsv` | Texts, verdicts and plain translations (**edit content here**) |
+| `tools/build_data.py` | Builds the data and font in `src/generated/` from `data/yijing.tsv` and Noto Serif SC |
+| `tools/preview.py` | Renders the screens as PNG files in `build/preview/` on a PC |
+| `hardware/` | EasyEDA PCB project and a 1:1 paper template |
 
-## 起卦算法
+## Casting algorithm
 
-1. 按 6 次按键，从初爻掷到上爻。每次掷三枚铜钱：
+1. Press the button six times, from the bottom line to the top. Each press throws three coins:
 
-   | 三枚之和 | 名称 | 本卦 | 变卦 | 动爻 | 概率 |
+   | Sum | Name | Primary | Resulting | Moving | Probability |
    |---|---|---|---|---|---|
-   | 3 | 重（老阳） | 阳 | 阴 | 是 | 1/8 |
-   | 2 | 拆（少阴） | 阴 | 阴 | 否 | 3/8 |
-   | 1 | 单（少阳） | 阳 | 阳 | 否 | 3/8 |
-   | 0 | 交（老阴） | 阴 | 阳 | 是 | 1/8 |
+   | 3 | 重 old yang | yang | yin | yes | 1/8 |
+   | 2 | 拆 young yin | yin | yin | no | 3/8 |
+   | 1 | 单 young yang | yang | yang | no | 3/8 |
+   | 0 | 交 old yin | yin | yang | yes | 1/8 |
 
-2. 按动爻的数量选辞（朱熹《易学启蒙》）：
+2. Choose the text by the number of moving lines (Zhu Xi, *Yixue Qimeng*):
 
-   | 动爻数 | 读哪条 | 以哪条为主 |
+   | Moving lines | Read | Main reading |
    |---|---|---|
-   | 0 | 本卦卦辞 | — |
-   | 1 | 本卦那个动爻的爻辞 | — |
-   | 2 | 本卦两个动爻的爻辞 | 上面那爻 |
-   | 3 | 本卦卦辞 + 变卦卦辞 | 初爻不动以本卦为主，初爻动以变卦为主 |
-   | 4 | 变卦两个不动爻的爻辞 | 下面那爻 |
-   | 5 | 变卦那个不动爻的爻辞 | — |
-   | 6 | 变卦卦辞（乾读“用九”，坤读“用六”） | — |
+   | 0 | Primary hexagram's judgment | — |
+   | 1 | Primary hexagram's moving line | — |
+   | 2 | Primary hexagram's two moving lines | The upper one |
+   | 3 | Both hexagrams' judgments | Primary if the bottom line is still, resulting if it moves |
+   | 4 | Resulting hexagram's two still lines | The lower one |
+   | 5 | Resulting hexagram's still line | — |
+   | 6 | Resulting hexagram's judgment (Qian reads "use nines", Kun reads "use sixes") | — |
 
-## 致谢与许可
+## Credits and license
 
-- 起卦算法和卦辞、爻辞文本表，参考并改编自陈志豪（兰州大学）的 Stata 程序包 [chgdiv6](https://gitee.com/chenshaoxuemei/chgdiv6)（木兰宽松许可证 v2）。详见 [NOTICE](NOTICE)。
-- 《周易》原文属于公有领域。白话翻译由本项目自行撰写。
-- 屏幕上的字形取自思源宋体 Noto Serif SC（SIL Open Font License 1.1），只包含用到的字。
-- 本项目使用 [木兰宽松许可证，第2版](LICENSE)。
+- The casting algorithm and the table of judgments and line statements are adapted from the Stata package [chgdiv6](https://gitee.com/chenshaoxuemei/chgdiv6) by Chen Zhihao (Lanzhou University), under Mulan PSL v2. See [NOTICE](NOTICE).
+- The text of the Zhouyi is in the public domain. The plain Chinese translations were written for this project.
+- The on-screen glyphs come from Noto Serif SC (SIL Open Font License 1.1), subset to the characters used.
+- This project is licensed under the [Mulan Permissive Software License, Version 2](LICENSE).
 
-> 心诚则灵，无疑不卜，事在人为。本项目仅供娱乐和自我反思，请不要拿它来代替重要决定。
+> Be sincere and it answers; do not cast without a real question; the outcome is still up to you. This project is for fun and self-reflection only. Please do not use it in place of important decisions.
