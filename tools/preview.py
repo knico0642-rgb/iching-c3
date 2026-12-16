@@ -342,22 +342,41 @@ def find(title):
     sys.exit(f"找不到：{title}")
 
 
+# 预览图用英文文件名：slip_<文王卦序>_<卦名拼音>_<爻位>.png（0 = 卦辞，1–6 = 初爻到上爻，7 = 用九/用六）
+KING_WEN = ("乾 坤 屯 蒙 需 讼 师 比 小畜 履 泰 否 同人 大有 谦 豫 随 蛊 临 观 噬嗑 贲 剥 复 无妄 大畜 颐 大过 坎 离 "
+            "咸 恒 遁 大壮 晋 明夷 家人 睽 蹇 解 损 益 夬 姤 萃 升 困 井 革 鼎 震 艮 渐 归妹 丰 旅 巽 兑 涣 节 中孚 小过 既济 未济").split()
+PINYIN = ("qian kun zhun meng xu song shi bi xiaoxu lv tai pi tongren dayou qian yu sui gu lin guan shihe bi bo fu wuwang "
+          "dachu yi daguo kan li xian heng dun dazhuang jin mingyi jiaren kui jian xie sun yi guai gou cui sheng kun jing "
+          "ge ding zhen gen jian guimei feng lv xun dui huan jie zhongfu xiaoguo jiji weiji").split()
+assert len(KING_WEN) == len(PINYIN) == 64
+LINE_POS = {"初": 1, "二": 2, "三": 3, "四": 4, "五": 5, "上": 6}
+
+
+def slip_filename(title):
+    """“乾卦 初九” → slip_01_qian_1"""
+    gua, line = title.split(" ", 1)
+    gua = gua[:-1] if gua.endswith("卦") else gua
+    k = KING_WEN.index(gua)
+    pos = 0 if line == "卦辞" else 7 if line.startswith("用") else LINE_POS[line[0] if line[0] in "初上" else line[1]]
+    return f"slip_{k + 1:02d}_{PINYIN[k]}_{pos}"
+
+
 def main():
     if len(sys.argv) > 1:
         titles = [" ".join(sys.argv[i:i + 2]) for i in range(1, len(sys.argv), 2)]
         for t in titles:
-            print(slip_screen(find(t)).save("签_" + t.replace(" ", "_")))
+            print(slip_screen(find(t)).save(slip_filename(t)))
         return
-    print(boot_screen().save("1_祝辞"))
+    print(boot_screen().save("1_prayer"))
     # 例：初爻单、二三四爻拆、五爻重、上爻拆 → 屯 之 比，读屯卦九五
     sums = [1, 2, 2, 2, 3, 2]
-    print(cast_screen(sums[:4], [1, 0, 1]).save("2_掷钱"))  # 第四爻掷出“拆”：两背一字
+    print(cast_screen(sums[:4], [1, 0, 1]).save("2_toss"))  # 第四爻掷出“拆”：两背一字
     sc, sel = hexagram_screen(sums)
-    print(sc.save("3_卦象"))
+    print(sc.save("3_hexagram"))
     for k, ci in enumerate(sel):
-        print(slip_screen(ci, k, len(sel)).save(f"4_签{k + 1}"))
+        print(slip_screen(ci, k, len(sel)).save(f"4_slip{k + 1}"))
     for t in ["坤卦 卦辞", "家人卦 九三", "乾卦 初九", "归妹卦 六五"]:
-        print(slip_screen(find(t)).save("签_" + t.replace(" ", "_")))
+        print(slip_screen(find(t)).save(slip_filename(t)))
 
 
 if __name__ == "__main__":
