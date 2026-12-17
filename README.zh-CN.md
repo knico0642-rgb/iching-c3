@@ -204,7 +204,7 @@ digitalWrite(PIN_BUZZER, HIGH);  // 高电平 = 不响、不耗电
 
 ## 致谢与许可
 
-- 起卦算法和卦辞、爻辞文本表，参考并改编自陈志豪（兰州大学）的 Stata 程序包 [chgdiv6](https://gitee.com/chenshaoxuemei/chgdiv6)（木兰宽松许可证 v2）。详见 [NOTICE](NOTICE)。
+- 起卦算法和卦辞、爻辞文本表，参考并改编自陈志豪（兰州大学）的 Stata 程序包 chgdiv6（[GitHub](https://github.com/chenshaoxuemei/chgdiv6) · [Gitee](https://gitee.com/chenshaoxuemei/chgdiv6)；木兰宽松许可证 v2）。详见 [NOTICE](NOTICE)。
 - 《周易》原文属于公有领域。白话翻译由本项目自行撰写。
 - 屏幕上的字形取自思源宋体 Noto Serif SC（SIL Open Font License 1.1），只包含用到的字。
 - 本项目使用 [木兰宽松许可证，第2版](LICENSE)。

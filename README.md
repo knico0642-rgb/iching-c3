@@ -204,7 +204,7 @@ You can run it without hardware in [Wokwi](https://wokwi.com). The simulator use
 
 ## Credits and license
 
-- The casting algorithm and the table of judgments and line statements are adapted from the Stata package [chgdiv6](https://gitee.com/chenshaoxuemei/chgdiv6) by Chen Zhihao (Lanzhou University), under Mulan PSL v2. See [NOTICE](NOTICE).
+- The casting algorithm and the table of judgments and line statements are adapted from the Stata package chgdiv6 ([GitHub](https://github.com/chenshaoxuemei/chgdiv6) · [Gitee](https://gitee.com/chenshaoxuemei/chgdiv6)) by Chen Zhihao (Lanzhou University), under Mulan PSL v2. See [NOTICE](NOTICE).
 - The text of the Zhouyi is in the public domain. The plain Chinese translations were written for this project.
 - The on-screen glyphs come from Noto Serif SC (SIL Open Font License 1.1), subset to the characters used.
 - This project is licensed under the [Mulan Permissive Software License, Version 2](LICENSE).
